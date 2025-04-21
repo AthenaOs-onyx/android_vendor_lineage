@@ -37,7 +37,15 @@ PRODUCT_PRODUCT_PROPERTIES += \
 
 # Extra packages
 PRODUCT_PACKAGES += \
+    BatteryStatsViewer \
+    DerpWalls \
     LMOSystemUIClock
+
+# ColumbusService
+ifneq ($(TARGET_SUPPORTS_QUICK_TAP),false)
+PRODUCT_PACKAGES += \
+    ColumbusService
+endif
 
 # Face Unlock
 TARGET_FACE_UNLOCK_SUPPORTED ?= $(TARGET_SUPPORTS_64_BIT_APPS)
