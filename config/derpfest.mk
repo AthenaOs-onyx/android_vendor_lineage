@@ -13,6 +13,9 @@ PRODUCT_PRODUCT_PROPERTIES += \
 PRODUCT_PRODUCT_PROPERTIES += \
     persist.sys.disable_rescue=true
 
+# Don't compile SystemUITests
+EXCLUDE_SYSTEMUI_TESTS := true
+
 # Disable touch video heatmap to reduce latency, motion jitter, and CPU usage
 # on supported devices with Deep Press input classifier HALs and models
 PRODUCT_PRODUCT_PROPERTIES += \
@@ -39,11 +42,25 @@ PRODUCT_SYSTEM_EXT_PROPERTIES += \
 PRODUCT_PRODUCT_PROPERTIES += \
     ro.storage_manager.show_opt_in=false
 
+# Fake Encryption 
+PRODUCT_PRODUCT_PROPERTIES += ro.crypto.state=encrypted
+
+# Accord
+TARGET_INCLUDE_ACCORD ?= true
+ifeq ($(TARGET_INCLUDE_ACCORD),true)
+PRODUCT_PACKAGES += \
+    Accord
+endif
+
 # Extra packages
 PRODUCT_PACKAGES += \
     BatteryStatsViewer \
     DerpWalls \
-    LMOSystemUIClock
+    FossifyGallery \
+    GameSpace \
+    LMOSystemUIClock \
+    Miniature \
+    Prospect
 
 # ColumbusService
 ifneq ($(TARGET_SUPPORTS_QUICK_TAP),false)
