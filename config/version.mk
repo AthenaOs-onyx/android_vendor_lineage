@@ -49,6 +49,7 @@ LINEAGE_DISPLAY_VERSION := $(ZEROONE_VERSION)-$(LINEAGE_BUILD_DATE)
 
 # ZeroOne version properties (ZeroOne's apps read these; sepolicy labels them custom_version_prop)
 PRODUCT_PRODUCT_PROPERTIES += \
+    ro.lineage.version=$(LINEAGE_VERSION) \
     ro.zeroone.version=$(ZEROONE_VERSION) \
     ro.zeroone.display.version=$(LINEAGE_DISPLAY_VERSION) \
     ro.zeroone.build.version=$(ZEROONE_BUILD_VERSION) \
