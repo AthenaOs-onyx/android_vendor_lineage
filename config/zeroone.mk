@@ -37,7 +37,6 @@ endif
 # clock faces (LMOSystemUIClock) and the UDFPS icons and animations
 PRODUCT_PACKAGES += \
     LMOFreeform \
-    LMOFreeformSidebar \
     LMOSystemUIClock \
     UdfpsIcons
 
