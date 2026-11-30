@@ -32,3 +32,37 @@ PRODUCT_PACKAGES += \
     zeroone_bootanimation_dark \
     $(foreach s,$(ZEROONE_BOOTANIMATION_STYLES),zeroone_bootanimation_$(s) zeroone_bootanimation_$(s)_dark)
 endif
+
+# Features: freeform windows (LMOFreeform, used by ZeroEngine floating apps), the lock screen
+# clock faces (LMOSystemUIClock) and the UDFPS icons and animations
+PRODUCT_PACKAGES += \
+    LMOFreeform \
+    LMOFreeformSidebar \
+    LMOSystemUIClock \
+    UdfpsIcons
+
+# Quick Tap (ColumbusService). TARGET_SUPPORTS_QUICK_TAP := false in the device makefile drops it.
+ifneq ($(TARGET_SUPPORTS_QUICK_TAP),false)
+PRODUCT_PACKAGES += \
+    ColumbusService
+endif
+
+# Face unlock (ParanoidSense) where the device has no face unlock HAL of its own
+TARGET_FACE_UNLOCK_SUPPORTED ?= $(TARGET_SUPPORTS_64_BIT_APPS)
+TARGET_PROVIDES_FACE_UNLOCK_HAL ?= false
+ifeq ($(TARGET_PROVIDES_FACE_UNLOCK_HAL),false)
+ifeq ($(TARGET_FACE_UNLOCK_SUPPORTED),true)
+PRODUCT_PACKAGES += \
+    ParanoidSense
+PRODUCT_SYSTEM_EXT_PROPERTIES += \
+    ro.face.sense_service=true
+PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/android.hardware.biometrics.face.xml:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/permissions/android.hardware.biometrics.face.xml
+endif
+endif
+
+# Window blurs (the blur settings, blurred heads-ups, shade and volume panel)
+ifneq ($(TARGET_SUPPORTS_BLUR),false)
+PRODUCT_PRODUCT_PROPERTIES += \
+    ro.surface_flinger.supports_background_blur=1
+endif
