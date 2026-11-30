@@ -27,3 +27,7 @@ $(LINEAGE_TARGET_PACKAGE): $(INTERNAL_OTA_PACKAGE_TARGET)
 
 .PHONY: bacon
 bacon: $(LINEAGE_TARGET_PACKAGE) $(DEFAULT_GOAL)
+
+# ZeroOne OS: "m zeroone" builds the same zip as "m bacon"
+.PHONY: zeroone
+zeroone: bacon
