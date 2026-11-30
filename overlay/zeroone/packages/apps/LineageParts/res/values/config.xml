@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 ZeroOne OS
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- LineageOS counts its own builds at stats.lineageos.org and asks other ROMs not to report
+         there. ZeroOne has no statistics server: with no URL nothing is sent, also for phones
+         that kept statistics on from an earlier build. -->
+    <string name="stats_lineage_url" translatable="false"></string>
+</resources>

@@ -17,6 +17,8 @@
 <resources>
     <!-- Defaults for Secure -->
 
-    <!-- Default for LineageSettings.Secure.STATS_COLLECTION -->
-    <bool name="def_stats_collection">true</bool>
+    <!-- Default for LineageSettings.Secure.STATS_COLLECTION. ZeroOne: off, LineageOS's
+         statistics are for LineageOS builds (see LineageParts' stats_lineage_url in
+         overlay/zeroone). -->
+    <bool name="def_stats_collection">false</bool>
 </resources>
