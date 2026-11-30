@@ -37,6 +37,23 @@ LINEAGE_VERSION := $(PRODUCT_VERSION_MAJOR).$(PRODUCT_VERSION_MINOR)-$(LINEAGE_V
 # Display version
 LINEAGE_DISPLAY_VERSION := $(PRODUCT_VERSION_MAJOR)-$(LINEAGE_VERSION_SUFFIX)
 
+# ZeroOne version: the major release (Android version), and the name of the build and its zip,
+# ZeroOne-v<major>-<date>-<device>-<buildtype>. LINEAGE_VERSION keeps LineageOS's format, which
+# LineageOS's tools and recovery parse; the display version is ZeroOne's.
+ZEROONE_VERSION := 17
+ZEROONE_BUILD_VARIANT ?= Stable
+ZEROONE_BUILD_VERSION := ZeroOne-v$(ZEROONE_VERSION)-$(LINEAGE_BUILD_DATE)-$(LINEAGE_BUILD)-$(LINEAGE_BUILDTYPE)$(LINEAGE_EXTRAVERSION)
+LINEAGE_DISPLAY_VERSION := ZeroOne-v$(ZEROONE_VERSION)-$(LINEAGE_BUILD)
+
+# ZeroOne version properties (ZeroOne's apps read these; sepolicy labels them custom_version_prop)
+PRODUCT_PRODUCT_PROPERTIES += \
+    ro.zeroone.version=$(ZEROONE_VERSION) \
+    ro.zeroone.display.version=$(LINEAGE_DISPLAY_VERSION) \
+    ro.zeroone.build.version=$(ZEROONE_BUILD_VERSION) \
+    ro.zeroone.build.variant=$(ZEROONE_BUILD_VARIANT) \
+    ro.zeroone.releasetype=$(LINEAGE_BUILDTYPE) \
+    ro.zeroone.device=$(LINEAGE_BUILD)
+
 # LineageOS version properties
 PRODUCT_PRODUCT_PROPERTIES += \
     ro.lineage.version=$(LINEAGE_VERSION) \
