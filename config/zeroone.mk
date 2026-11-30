@@ -17,6 +17,10 @@ PRODUCT_PACKAGES += \
     ZeroOneRemovePackages
 endif
 
+# ZeroOne Hub (packages/apps/ZeroOneHub): boot animation, Play Integrity, animations, credits
+PRODUCT_PACKAGES += \
+    ZeroOneHub
+
 # Boot animation (bootanimation/zeroone). ZEROONE_BOOTANIMATION := false keeps LineageOS's.
 # ZEROONE_BOOTANIMATION_STYLES lists the extra styles ZeroOne Hub offers; set it to a subset, or
 # empty, in the device makefile to save space.
