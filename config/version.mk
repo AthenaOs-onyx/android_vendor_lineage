@@ -37,13 +37,13 @@ LINEAGE_VERSION := $(PRODUCT_VERSION_MAJOR).$(PRODUCT_VERSION_MINOR)-$(LINEAGE_V
 # Display version
 LINEAGE_DISPLAY_VERSION := $(PRODUCT_VERSION_MAJOR)-$(LINEAGE_VERSION_SUFFIX)
 
-# ZeroOne version: the major release (Android version), and the name of the build and its zip,
-# ZeroOne-v<major>-<date>-<device>-<buildtype>. LINEAGE_VERSION keeps LineageOS's format, which
-# LineageOS's tools and recovery parse; the display version is ZeroOne's.
-ZEROONE_VERSION := 17
+# ZeroOne version: rolling releases without version numbers. A build is named by its date:
+# ZeroOne-<date>-<device>-<buildtype>, which is also the zip's name. LINEAGE_VERSION keeps
+# LineageOS's format, which LineageOS's tools and recovery parse; the display version is ZeroOne's.
+ZEROONE_VERSION := Rolling
 ZEROONE_BUILD_VARIANT ?= Stable
-ZEROONE_BUILD_VERSION := ZeroOne-v$(ZEROONE_VERSION)-$(LINEAGE_BUILD_DATE)-$(LINEAGE_BUILD)-$(LINEAGE_BUILDTYPE)$(LINEAGE_EXTRAVERSION)
-LINEAGE_DISPLAY_VERSION := ZeroOne-v$(ZEROONE_VERSION)-$(LINEAGE_BUILD)
+ZEROONE_BUILD_VERSION := ZeroOne-$(LINEAGE_BUILD_DATE)-$(LINEAGE_BUILD)-$(LINEAGE_BUILDTYPE)$(LINEAGE_EXTRAVERSION)
+LINEAGE_DISPLAY_VERSION := $(ZEROONE_VERSION)-$(LINEAGE_BUILD_DATE)
 
 # ZeroOne version properties (ZeroOne's apps read these; sepolicy labels them custom_version_prop)
 PRODUCT_PRODUCT_PROPERTIES += \
