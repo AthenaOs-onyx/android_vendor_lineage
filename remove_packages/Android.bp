@@ -1,0 +1,26 @@
+//
+// SPDX-FileCopyrightText: 2026 ZeroOne OS
+// SPDX-License-Identifier: Apache-2.0
+//
+
+// LineageOS apps that Google apps take the place of in a GMS build (config/zeroone.mk adds this
+// module only when WITH_GMS is true). The same set the DerpFest-based ZeroOne shipped without,
+// so a dirty flash from it does not bring them back.
+cc_prebuilt_binary {
+    name: "ZeroOneRemovePackages",
+    overrides: [
+        "AudioFX",
+        "Etar",
+        "ExactCalculator",
+        "Glimpse",
+        "Jelly",
+        "LineageSetupWizard",
+        "Recorder",
+        "Twelve",
+    ],
+    strip: {
+        none: true,
+    },
+    check_elf_files: false,
+    srcs: ["ZeroOneRemovePackages"],
+}
