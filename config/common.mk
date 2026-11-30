@@ -130,12 +130,14 @@ ifneq ($(TARGET_DISABLE_EPPE),true)
 $(call enforce-product-packages-exist-internal,$(lastword $(_include_stack)),product_manifest.xml rild Calendar android.hidl.memory@1.0-impl.vendor vndk_apex_snapshot_package)
 endif
 
-# Bootanimation
+# Bootanimation: ZeroOne's (config/zeroone.mk) unless the device sets ZEROONE_BOOTANIMATION := false
 TARGET_SCREEN_WIDTH ?= 1080
 TARGET_SCREEN_HEIGHT ?= 1920
+ifeq ($(ZEROONE_BOOTANIMATION),false)
 PRODUCT_PACKAGES += \
     bootanimation.zip \
     bootanimation-dark.zip
+endif
 
 # Lineage interfaces
 PRODUCT_PACKAGES += \
