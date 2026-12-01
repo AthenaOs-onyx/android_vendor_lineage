@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Generate ZeroOne OS 60fps Dynamic Monet Bootanimation (Dark + Light) + Shader Preview.
+"""Generate ZeroOne OS 17 60fps Dynamic Monet Bootanimation (AMOLED Dark + Pure White).
 
-Renders crisp anti-aliased SDF geometry for the "0 -> 1" kinetic morph:
-  - part0 (100f @ 60fps): Dot ignition -> ripple -> '0' orbital draw -> binary split births '1' + accent dot -> 'ZEROONE' wordmark + hairline bar
-  - part1 ( 96f @ 60fps): Seamless 360-deg Monet orbital energy arc around '0' + heartbeat accent dot + hairline shimmer
-  - part2 ( 32f @ 60fps): Clean ripple expansion & dissolve handoff
+Matches zeroone-bootanim-prototype.html (Default style: Fluid Capsule — Dynamic Island 2.0 DNA):
+  - part0 (100f @ 60fps): Elastic obsidian pill with Monet gradient rim & dual dots stretches and
+                          splits into sculpted '01.' monogram + expressive 'ZeroOne / OS 17'
+                          wordmark + Fluid Pill shimmer bar.
+  - part1 ( 96f @ 60fps): Seamless orbiting Monet glow around '0' + diagonal specular shimmer +
+                          rhythmic Monet dot pulse + continuous Fluid Pill shimmer glide.
+  - part2 ( 36f @ 60fps): Clean scale-up & dissolve handoff into the lockscreen.
 
-Directly outputs Android BootAnimation Dynamic Monet RGBA channel masks
-matching BootAnimationShaders.h (IMAGE_FRAG_DYNAMIC_COLORING_SHADER_SOURCE):
-  - R channel = color0 (Monet primary accent, start #00D4FF)
-  - G channel = color1 (Monet secondary accent, start #7C5CFF)
+Outputs exact Android BootAnimation Dynamic Monet RGBA channel masks matching BootAnimationShaders.h:
+  - R channel = color0 (Monet primary accent, start #6C8CFF)
+  - G channel = color1 (Monet secondary accent, start #C084FC)
   - B, A      = neutral luminance when all 4 channels >= 0.05 (useWhiteMask=1)
 """
 
@@ -28,35 +30,46 @@ FPS = 60
 
 N_PART0 = 100
 N_PART1 = 96
-N_PART2 = 32
+N_PART2 = 36
 
-# Start colors before Monet wallpaper transition completes
-START_C0_HEX = "#00D4FF"  # Electric cyan
-START_C1_HEX = "#7C5CFF"  # Indigo violet
+# ZeroOne Signature Indigo / Violet before wallpaper Monet colors fade in
+START_C0_HEX = "#6C8CFF"
+START_C1_HEX = "#C084FC"
 START_C2_HEX = "#000000"
 START_C3_HEX = "#000000"
 
-# Precompute a compact ROI (only active central region needs heavy SDF evaluation!)
-# Monogram + wordmark + ripples all live comfortably inside x:[140, 940], y:[560, 1460]
-ROI_X0, ROI_X1 = 140, 940
-ROI_Y0, ROI_Y1 = 560, 1460
+# Active central region covering monogram, scallop/ribbons, wordmark, and pill bar
+ROI_X0, ROI_X1 = 100, 980
+ROI_Y0, ROI_Y1 = 500, 1580
 RW = ROI_X1 - ROI_X0
 RH = ROI_Y1 - ROI_Y0
 
-# Global coordinate grid for ROI
 _GX, _GY = np.meshgrid(
     np.arange(ROI_X0, ROI_X1, dtype=np.float32),
     np.arange(ROI_Y0, ROI_Y1, dtype=np.float32),
 )
+
+# Shared sculpted "01." monogram geometry (centered around CX=540, CY=980)
+CX = 540.0
+CY = 980.0
+ZERO_X = 462.0
+ZERO_HW = 78.0
+ZERO_HH = 126.0
+STROKE_H = 17.25  # 34.5px crisp bold expressive stroke (matches HTML 11.5px @ 3x)
+ONE_X = 636.0
+DOT_X = 690.0
+DOT_Y = CY + ZERO_HH - 19.5
+DOT_R = 19.5
+
+TAU = 2.0 * math.pi
 
 
 def clamp(v, lo=0.0, hi=1.0):
     return max(lo, min(hi, v))
 
 
-def smoothstep(edge0, edge1, x):
-    t = np.clip((x - edge0) / (edge1 - edge0 + 1e-9), 0.0, 1.0)
-    return t * t * (3.0 - 2.0 * t)
+def lerp(a, b, t):
+    return a + (b - a) * t
 
 
 def ease_out_cubic(t):
@@ -66,7 +79,7 @@ def ease_out_cubic(t):
 
 def ease_in_out_cubic(t):
     t = clamp(t)
-    return 4 * t * t * t if t < 0.5 else 1 - ((-2 * t + 2) ** 3) / 2
+    return 4.0 * t * t * t if t < 0.5 else 1.0 - ((-2.0 * t + 2.0) ** 3) / 2.0
 
 
 def ease_out_quint(t):
@@ -74,7 +87,7 @@ def ease_out_quint(t):
     return 1.0 - (1.0 - t) ** 5
 
 
-def spring_out(t, omega=9.5, zeta=0.68):
+def spring_out(t, omega=9.5, zeta=0.64):
     t = clamp(t)
     if t <= 0.0:
         return 0.0
@@ -84,7 +97,6 @@ def spring_out(t, omega=9.5, zeta=0.68):
     val = 1.0 - math.exp(-zeta * omega * t) * (
         math.cos(wd * t) + (zeta * omega / wd) * math.sin(wd * t)
     )
-    # Normalize so val(1.0) == 1.0 cleanly
     end_val = 1.0 - math.exp(-zeta * omega) * (
         math.cos(wd) + (zeta * omega / wd) * math.sin(wd)
     )
@@ -105,20 +117,24 @@ def sd_segment(px, py, ax, ay, bx, by):
 
 
 def sd_stadium(px, py, cx, cy, half_w, half_h):
-    """Vertical capsule (stadium) SDF centered at (cx, cy).
-    Total width = 2*half_w, total height = 2*half_h (requires half_h >= half_w).
-    """
-    r = half_w
-    seg_half = max(0.0, half_h - r)
-    dx = px - cx
-    dy = np.clip(py - cy, -seg_half, seg_half)
-    return np.hypot(dx, (py - cy) - dy) - r
+    """Vertical or horizontal capsule (stadium) SDF centered at (cx, cy)."""
+    if half_h >= half_w:
+        r = half_w
+        seg_half = max(0.0, half_h - r)
+        dx = px - cx
+        dy = np.clip(py - cy, -seg_half, seg_half)
+        return np.hypot(dx, (py - cy) - dy) - r
+    r = half_h
+    seg_half = max(0.0, half_w - r)
+    dx = np.clip(px - cx, -seg_half, seg_half)
+    dy = py - cy
+    return np.hypot((px - cx) - dx, dy) - r
 
 
 def stadium_angle_norm(px, py, cx, cy):
     """Normalized clockwise angle in [0, 1) starting from top (12 o'clock)."""
-    ang = np.arctan2(px - cx, -(py - cy))  # 0 at top, +pi/2 right, pi/-pi bottom, -pi/2 left
-    return np.mod(ang / (2.0 * math.pi), 1.0)
+    ang = np.arctan2(px - cx, -(py - cy))
+    return np.mod(ang / TAU, 1.0)
 
 
 def sd_box(px, py, cx, cy, hw, hh, r=0.0):
@@ -129,127 +145,273 @@ def sd_box(px, py, cx, cy, hw, hh, r=0.0):
     return outside + inside - r
 
 
-def aa_fill(sd, feather=1.35):
+def aa_fill(sd, feather=1.4):
     return np.clip(0.5 - sd / feather, 0.0, 1.0)
 
 
-def aa_stroke(sd, half_thickness, feather=1.35):
+def aa_stroke(sd, half_thickness, feather=1.4):
     return aa_fill(np.abs(sd) - half_thickness, feather)
 
 
-# Pre-render crisp 2x supersampled geometric wordmark "ZEROONE" masks per letter
-def _build_wordmark_letters():
-    """Draw ultra-clean wide-tracked geometric 'ZEROONE' using crisp SDF/vector strokes."""
-    letters = "ZEROONE"
-    # Render each letter as a crisp vector-stroke mask in ROI space
-    # Total width ~ 396 px across 7 letters (stride = 60 px, letter size ~ 22x30 px)
-    stride = 62.0
-    lh = 32.0  # letter height
-    lw = 22.0  # letter width
-    sw = 2.9   # stroke half-thickness
-    y_center = 1236.0
-    x_start = 540.0 - 3.0 * stride  # 7 letters -> centers at -3..+3 * stride
+def glow(px, py, cx, cy, sigma, amount):
+    return np.exp(-((px - cx) ** 2 + (py - cy) ** 2) / (sigma * sigma)) * amount
 
-    masks = []
-    for idx, ch in enumerate(letters):
-        cx = x_start + idx * stride
-        cy = y_center
-        hw = lw * 0.5
-        hh = lh * 0.5
-        # Local bounding sub-slice for speed
-        x0 = max(ROI_X0, int(cx - hw - 12))
-        x1 = min(ROI_X1, int(cx + hw + 12))
-        y0 = max(ROI_Y0, int(cy - hh - 12))
-        y1 = min(ROI_Y1, int(cy + hh + 12))
-        px = _GX[y0 - ROI_Y0 : y1 - ROI_Y0, x0 - ROI_X0 : x1 - ROI_X0]
-        py = _GY[y0 - ROI_Y0 : y1 - ROI_Y0, x0 - ROI_X0 : x1 - ROI_X0]
 
-        if ch == "Z":
-            d = np.minimum(
-                sd_segment(px, py, cx - hw, cy - hh, cx + hw, cy - hh),
-                np.minimum(
-                    sd_segment(px, py, cx + hw, cy - hh, cx - hw, cy + hh),
-                    sd_segment(px, py, cx - hw, cy + hh, cx + hw, cy + hh),
-                ),
-            )
-            m = aa_fill(d - sw, 1.25)
-        elif ch == "E":
-            d = np.minimum(
-                sd_segment(px, py, cx - hw, cy - hh, cx - hw, cy + hh),
-                np.minimum(
-                    sd_segment(px, py, cx - hw, cy - hh, cx + hw, cy - hh),
-                    np.minimum(
-                        sd_segment(px, py, cx - hw, cy, cx + hw * 0.78, cy),
-                        sd_segment(px, py, cx - hw, cy + hh, cx + hw, cy + hh),
-                    ),
-                ),
-            )
-            m = aa_fill(d - sw, 1.25)
-        elif ch == "R":
-            stem = sd_segment(px, py, cx - hw, cy - hh, cx - hw, cy + hh)
-            top = sd_segment(px, py, cx - hw, cy - hh, cx + hw * 0.25, cy - hh)
-            mid = sd_segment(px, py, cx - hw, cy + 1.0, cx + hw * 0.25, cy + 1.0)
-            # Bowl arc on right
-            br = (hh + 1.0) * 0.5
-            bcx = cx + hw * 0.25
-            bcy = cy - hh + br
-            bowl_d = np.abs(np.hypot(px - bcx, py - bcy) - br)
-            bowl = np.where(px >= bcx - 0.5, bowl_d, 999.0)
-            leg = sd_segment(px, py, cx + hw * 0.15, cy + 1.5, cx + hw, cy + hh)
-            d = np.minimum(stem, np.minimum(top, np.minimum(mid, np.minimum(bowl, leg))))
-            m = aa_fill(d - sw, 1.25)
-        elif ch == "O":
-            d = np.abs(sd_stadium(px, py, cx, cy, hw, hh))
-            m = aa_fill(d - sw, 1.25)
-        elif ch == "N":
-            d = np.minimum(
-                sd_segment(px, py, cx - hw, cy - hh, cx - hw, cy + hh),
-                np.minimum(
-                    sd_segment(px, py, cx - hw, cy - hh, cx + hw, cy + hh),
-                    sd_segment(px, py, cx + hw, cy - hh, cx + hw, cy + hh),
-                ),
-            )
-            m = aa_fill(d - sw, 1.25)
+def _load_font(size_px, weight=700):
+    candidates = [
+        os.environ.get("ZEROONE_FONT_PATH", ""),
+        os.path.expanduser("~/zeroone-os-17/external/google-fonts/google-sans-flex/GoogleSansFlex-Regular.ttf"),
+        "/serverhive5/fxrds15/zeroone-os-17/external/google-fonts/google-sans-flex/GoogleSansFlex-Regular.ttf",
+        os.path.expanduser("~/zeroone-os-17/external/roboto-flex-fonts/RobotoFlex-Regular.ttf"),
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    ]
+    for path in candidates:
+        if path and os.path.isfile(path):
+            try:
+                font = ImageFont.truetype(path, size_px)
+                try:
+                    axes = font.get_variation_axes()
+                    vals = []
+                    for ax in axes:
+                        name = ax.get("name", b"").decode("utf-8", "ignore").lower()
+                        if "weight" in name or name == "wght":
+                            vals.append(max(ax["minimum"], min(ax["maximum"], weight)))
+                        else:
+                            vals.append(ax["default"])
+                    if vals:
+                        font.set_variation_by_axes(vals)
+                except Exception:
+                    pass
+                return font
+            except Exception:
+                continue
+    return ImageFont.load_default()
+
+
+def _render_text_mask(text, size_px, weight=700, tracking_px=0.0):
+    """Render crisp 2x supersampled grayscale mask [0..1] for centered text."""
+    scale = 2
+    font = _load_font(int(size_px * scale), weight=weight)
+    dummy = Image.new("L", (16, 16), 0)
+    d = ImageDraw.Draw(dummy)
+    chars = list(text)
+    advances = []
+    max_h = 0
+    for ch in chars:
+        bb = d.textbbox((0, 0), ch, font=font)
+        w_c = max(1, int(round(d.textlength(ch, font=font))))
+        advances.append((ch, w_c, bb))
+        max_h = max(max_h, bb[3] - bb[1])
+
+    pad = 24
+    track_s = tracking_px * scale
+    total_w = int(round(sum(a[1] for a in advances) + track_s * max(0, len(chars) - 1))) + pad * 2
+    total_h = int(size_px * scale * 1.6) + pad * 2
+    img = Image.new("L", (total_w, total_h), 0)
+    draw = ImageDraw.Draw(img)
+    x = float(pad)
+    y = float(pad)
+    for ch, w_c, _ in advances:
+        draw.text((x, y), ch, fill=255, font=font)
+        x += w_c + track_s
+
+    bbox = img.getbbox()
+    if not bbox:
+        return np.zeros((1, 1), dtype=np.float32)
+    cropped = img.crop((max(0, bbox[0] - 4), max(0, bbox[1] - 4), min(total_w, bbox[2] + 4), min(total_h, bbox[3] + 4)))
+    out_w = max(1, cropped.width // scale)
+    out_h = max(1, cropped.height // scale)
+    resized = cropped.resize((out_w, out_h), Image.Resampling.LANCZOS)
+    return (np.asarray(resized, dtype=np.float32) / 255.0)
+
+
+# Pre-rendered expressive "ZeroOne" + "OS 17" masks
+_TITLE_MASK = _render_text_mask("ZeroOne", size_px=64, weight=700, tracking_px=-0.5)
+_SUBTITLE_MASK = _render_text_mask("OS 17", size_px=27, weight=600, tracking_px=4.5)
+
+
+def blit_centered(target, mask, cx, cy, gain=1.0):
+    if gain <= 0.004:
+        return
+    mh, mw = mask.shape
+    x0 = int(round(cx - mw * 0.5)) - ROI_X0
+    y0 = int(round(cy - mh * 0.5)) - ROI_Y0
+    x1 = x0 + mw
+    y1 = y0 + mh
+    sx0 = max(0, -x0)
+    sy0 = max(0, -y0)
+    sx1 = mw - max(0, x1 - RW)
+    sy1 = mh - max(0, y1 - RH)
+    dx0 = max(0, x0)
+    dy0 = max(0, y0)
+    dx1 = min(RW, x1)
+    dy1 = min(RH, y1)
+    if dx1 > dx0 and dy1 > dy0:
+        region = target[dy0:dy1, dx0:dx1]
+        np.maximum(region, mask[sy0:sy1, sx0:sx1] * gain, out=region)
+
+
+def scaled_grid(scale, cx=CX, cy=CY):
+    if abs(scale - 1.0) < 1e-4:
+        return _GX, _GY
+    return cx + (_GX - cx) / scale, cy + (_GY - cy) / scale
+
+
+def draw_monogram(
+    neutral,
+    c0,
+    c1,
+    glow0=None,
+    glow1=None,
+    scale=1.0,
+    alpha=1.0,
+    zero_progress=1.0,
+    one_progress=1.0,
+    dot_progress=1.0,
+    dot_scale=1.0,
+    split_x=1.0,
+    glow_strength=0.22,
+    shimmer_pos=-1.0,
+):
+    """Draw the redesigned sculpted ZeroOne '01.' monogram matching zeroone-bootanim-prototype.html."""
+    if glow0 is None:
+        glow0 = np.zeros_like(c0)
+    if glow1 is None:
+        glow1 = np.zeros_like(c1)
+    if alpha <= 0.004:
+        return neutral, c0, c1, glow0, glow1
+
+    px, py = scaled_grid(scale)
+
+    # Soft Monet ambient halo behind monogram (OLED dark mode only; kept separate so white mode stays razor-sharp)
+    if glow_strength > 0.005:
+        h0 = glow(px, py, CX - 28.0, CY - 22.0, 220.0, glow_strength * alpha)
+        h1 = glow(px, py, CX + 40.0, CY + 22.0, 210.0, glow_strength * 0.72 * alpha)
+        glow0 = np.maximum(glow0, h0)
+        glow1 = np.maximum(glow1, h1)
+
+    zero_x = lerp(CX, ZERO_X, split_x)
+    one_x = lerp(CX, ONE_X, split_x)
+    dot_x = lerp(CX, DOT_X, split_x)
+
+    # 1. Sculpted '0' stadium capsule
+    zero_mask = None
+    if zero_progress > 0.01:
+        d_zero = sd_stadium(px, py, zero_x, CY, ZERO_HW, ZERO_HH)
+        ring = aa_stroke(d_zero, STROKE_H, 1.45 * max(0.7, scale))
+        if zero_progress < 0.995:
+            ang = stadium_angle_norm(px, py, zero_x, CY)
+            ring = ring * np.clip((zero_progress - ang) / 0.025, 0.0, 1.0)
+        zero_mask = ring * alpha
+        neutral = np.maximum(neutral, zero_mask)
+
+    # 2. Crisp geometric '1' stem + angled top spur
+    one_mask = None
+    if one_progress > 0.01:
+        top_y = CY - ZERO_HH + STROKE_H
+        bot_y = CY + ZERO_HH - STROKE_H
+        cur_bot = lerp(top_y, bot_y, ease_out_cubic(one_progress))
+        d_stem = sd_segment(px, py, one_x, top_y, one_x, cur_bot)
+        spur_t = ease_out_cubic(clamp((one_progress - 0.10) / 0.60))
+        if spur_t > 0.01:
+            d_spur = sd_segment(px, py, one_x, top_y, one_x - 45.0 * spur_t, top_y + 36.0 * spur_t)
+            d_one = np.minimum(d_stem, d_spur)
         else:
-            m = np.zeros_like(px)
+            d_one = d_stem
+        one_mask = aa_fill(d_one - STROKE_H, 1.45 * max(0.7, scale)) * alpha * clamp(one_progress * 1.4)
+        neutral = np.maximum(neutral, one_mask)
 
-        masks.append((x0 - ROI_X0, x1 - ROI_X0, y0 - ROI_Y0, y1 - ROI_Y0, m.astype(np.float32)))
-    return masks
+    # Optional diagonal prism specular sweep across '01'
+    if 0.0 <= shimmer_pos <= 1.0:
+        sx = lerp(CX - 270.0, CX + 270.0, shimmer_pos)
+        diag = (px - sx) * 0.85 + (py - CY) * 0.52
+        band = np.exp(-((diag / 52.0) ** 2))
+        if zero_mask is not None:
+            c0 = np.maximum(c0, zero_mask * band * 0.95)
+            c1 = np.maximum(c1, zero_mask * band * 0.35)
+        if one_mask is not None:
+            c1 = np.maximum(c1, one_mask * band * 0.95)
+            c0 = np.maximum(c0, one_mask * band * 0.35)
+
+    # 3. Signature Monet orb dot beside foot of '1'
+    if dot_progress > 0.01 and dot_scale > 0.01:
+        r = DOT_R * dot_scale * clamp(dot_progress)
+        d_dot = sd_circle(px, py, dot_x, DOT_Y, r)
+        dot_mask = aa_fill(d_dot, 1.35) * alpha
+        # Dual-tone Monet gradient across the orb (c0 top-left -> c1 bottom-right)
+        grad_t = np.clip(((px - dot_x) + (py - DOT_Y)) / (3.2 * max(r, 1.0)) + 0.5, 0.0, 1.0)
+        c0 = np.maximum(c0, dot_mask * (1.0 - grad_t * 0.68))
+        c1 = np.maximum(c1, dot_mask * (0.32 + grad_t * 0.68))
+        # Soft luminous bloom around orb (AMOLED dark mode only)
+        glow1 = np.maximum(glow1, glow(px, py, dot_x, DOT_Y, r * 2.6, 0.52 * alpha * clamp(dot_progress)))
+        glow0 = np.maximum(glow0, glow(px, py, dot_x, DOT_Y, r * 2.2, 0.24 * alpha * clamp(dot_progress)))
+
+    return neutral, c0, c1, glow0, glow1
 
 
-_WORDMARK_LETTERS = _build_wordmark_letters()
+def draw_wordmark_and_pill(neutral, c0, c1, t_reveal, alpha, loop_phase, y_base=1256.0):
+    """Draw expressive 'ZeroOne' + 'OS 17' + sleek Fluid Pill shimmer bar underneath."""
+    if t_reveal <= 0.01 or alpha <= 0.01:
+        return neutral, c0, c1
+
+    ease = ease_out_cubic(t_reveal)
+    eff_alpha = ease * alpha
+    dy = (1.0 - ease) * 34.0
+
+    # 'ZeroOne' title + 'OS 17' tag
+    blit_centered(neutral, _TITLE_MASK, CX, y_base + dy, gain=0.95 * eff_alpha)
+    blit_centered(neutral, _SUBTITLE_MASK, CX, y_base + 58.0 + dy, gain=0.52 * eff_alpha)
+
+    # Fluid Pill shimmer track (216px wide x 10px high, echoes Dynamic Island pill DNA)
+    bar_hw = 108.0
+    bar_hh = 5.0
+    bar_y = y_base + 108.0 + dy
+    d_track = sd_box(_GX, _GY, CX, bar_y, bar_hw, bar_hh, bar_hh)
+    track_mask = aa_fill(d_track, 1.25)
+    neutral = np.maximum(neutral, track_mask * 0.16 * eff_alpha)
+
+    # Gliding Monet capsule highlight inside track
+    travel = ease_in_out_cubic(loop_phase % 1.0)
+    pill_hw = 44.0
+    pill_cx = lerp(CX - bar_hw - pill_hw * 0.8, CX + bar_hw + pill_hw * 0.8, travel)
+    d_pill = sd_box(_GX, _GY, pill_cx, bar_y, pill_hw, bar_hh, bar_hh)
+    pill_mask = aa_fill(d_pill, 1.25) * track_mask * eff_alpha
+    bx = np.clip((_GX - (pill_cx - pill_hw)) / (2.0 * pill_hw + 1e-6), 0.0, 1.0)
+    c0 = np.maximum(c0, pill_mask * (1.0 - bx * 0.72) * 0.96)
+    c1 = np.maximum(c1, pill_mask * (0.28 + bx * 0.72) * 0.96)
+
+    return neutral, c0, c1
 
 
-def compose_monet_rgba(neutral, c0, c1, light=False):
-    """Encode neutral [0..1] + Monet accent c0 [0..1] + c1 [0..1] into exact Android
-    BootAnimation Dynamic Coloring RGBA mask (BootAnimationShaders.h).
-    """
+def compose_monet_rgba(neutral, c0, c1, glow0=None, glow1=None, light=False):
+    """Encode neutral [0..1] + crisp Monet c0/c1 + OLED glow0/glow1 into BootAnimationShaders.h RGBA."""
     neutral = np.clip(neutral, 0.0, 1.0)
-    c0 = np.clip(c0, 0.0, 1.0)
-    c1 = np.clip(c1, 0.0, 1.0)
-    c_strength = np.maximum(c0, c1)
-
     if not light:
-        # Dark mode: background (0,0,0,0), neutral white (w,w,w,w) where w>=0.055.
-        # Because b=0,a=0 forces useWhiteMask=0, Monet c0/c1 fade smoothly all the way
-        # to 0.000 with zero hard cutoff! Neutral wins where crisp white body dominates.
+        if glow0 is not None:
+            c0 = np.maximum(c0, glow0)
+        if glow1 is not None:
+            c1 = np.maximum(c1, glow1)
+        c0 = np.clip(c0, 0.0, 1.0)
+        c1 = np.clip(c1, 0.0, 1.0)
+        c_strength = np.maximum(c0, c1)
+        # Pure AMOLED Black (#000000) background: (0,0,0,0).
         w = np.where(neutral >= 0.055, neutral, 0.0)
-        use_color = (w == 0.0) | (c_strength > w * 0.62)
+        use_color = (w == 0.0) | (c_strength > w * 0.58)
         r = np.where(use_color, c0, w)
         g = np.where(use_color, c1, w)
         b = np.where(use_color, 0.0, w)
         a = np.where(use_color, 0.0, w)
     else:
-        # Light mode: background (1,1,1,1) -> pure white.
-        # Neutral charcoal ink stays in [0.10..1.0] (always >= 0.05 -> useWhiteMask=1).
-        # Monet color pixels (c_strength > 0.30) use (c0, c1, 0, 0) for crisp vivid Monet.
-        ink = 1.0 - 0.88 * neutral
-        use_color = c_strength > 0.30
-        # Boost saturation cleanly on white so anti-aliased edge doesn't go dark
+        # Pure Studio White (#FFFFFF) background: omit soft Gaussian OLED glow so the shader's
+        # useWhiteMask threshold never clips soft halos into hard-edged circles.
+        c0 = np.clip(c0, 0.0, 1.0)
+        c1 = np.clip(c1, 0.0, 1.0)
+        c_strength = np.maximum(c0, c1)
+        ink = 1.0 - 0.92 * neutral
+        use_color = c_strength > 0.34
         c_norm = np.maximum(c_strength, 1e-6)
-        # Keep rich Monet color where active
-        r = np.where(use_color, np.clip(c0 / np.maximum(c_norm, 0.65), 0.0, 1.0), ink)
-        g = np.where(use_color, np.clip(c1 / np.maximum(c_norm, 0.65), 0.0, 1.0), ink)
+        r = np.where(use_color, np.clip(c0 / np.maximum(c_norm, 0.62), 0.0, 1.0), ink)
+        g = np.where(use_color, np.clip(c1 / np.maximum(c_norm, 0.62), 0.0, 1.0), ink)
         b = np.where(use_color, 0.0, ink)
         a = np.where(use_color, 0.0, ink)
 
@@ -269,335 +431,113 @@ def embed_roi(roi_rgba, light=False):
 
 
 def render_scene(part, idx):
-    """Compute (neutral, c0, c1) float32 masks in ROI for (part, frame_idx)."""
+    """Default Style: Fluid Capsule (Dynamic Island 2.0 DNA)."""
     px, py = _GX, _GY
     neutral = np.zeros((RH, RW), dtype=np.float32)
     c0 = np.zeros((RH, RW), dtype=np.float32)
     c1 = np.zeros((RH, RW), dtype=np.float32)
-
-    # Final anchor layout for '01' monogram
-    CY = 975.0
-    ZERO_HW = 82.0
-    ZERO_HH = 132.0
-    STROKE_H = 13.5  # 27 px crisp architectural stroke
-    ZERO_X_FINAL = 456.0
-    ONE_X_FINAL = 626.0
-    DOT_X_FINAL = 674.0
-    DOT_Y_FINAL = CY + ZERO_HH - 13.5
-
-    # Default state (steady loop)
-    zero_x = ZERO_X_FINAL
-    zero_scale = 1.0
-    zero_draw = 1.0        # 0..1 sweep of '0'
-    zero_alpha = 1.0
-    one_alpha = 1.0
-    one_x = ONE_X_FINAL
-    one_grow = 1.0         # 0..1 vertical reveal of '1'
-    dot_scale = 1.0
-    dot_alpha = 1.0
-    dot_glow = 0.0
-    word_t = 1.0           # 0..1 wordmark reveal
-    bar_w = 72.0           # half-width of hairline accent bar
-    bar_shimmer = -1.0     # normalized shimmer pos
-    orbit_head = 0.0       # [0..1) phase around '0'
-    orbit_len = 0.30       # arc length fraction of perimeter
-    orbit_alpha = 1.0
-    ambient_glow = 0.0
-    global_fade = 1.0
-    global_scale = 1.0
-
-    # Extra intro/outro effects
-    ripples = []  # (cx, cy, radius, thickness, alpha, channel: 0 or 1)
-    init_dot_r = 0.0
-    init_dot_a = 0.0
-    close_flash = 0.0
+    glow0 = np.zeros((RH, RW), dtype=np.float32)
+    glow1 = np.zeros((RH, RW), dtype=np.float32)
 
     if part == 0:
-        f = float(idx)
-        # 1) Singularity ignition (f 0..18)
-        if f < 22.0:
-            s_in = spring_out(f / 14.0, omega=10.5, zeta=0.62)
-            s_out = 1.0 - ease_in_out_cubic((f - 12.0) / 10.0)
-            init_dot_r = 16.0 * s_in * (0.4 + 0.6 * s_out)
-            init_dot_a = clamp(f / 5.0) * s_out
-            # Dual expanding minimal ripples
-            if f >= 4.0:
-                rt1 = clamp((f - 4.0) / 28.0)
-                ripples.append((540.0, CY, 16.0 + 185.0 * ease_out_cubic(rt1), 3.2 * (1.0 - 0.6 * rt1), (1.0 - rt1) ** 1.6 * 0.85, 0))
-            if f >= 10.0:
-                rt2 = clamp((f - 10.0) / 28.0)
-                ripples.append((540.0, CY, 14.0 + 145.0 * ease_out_cubic(rt2), 2.4 * (1.0 - 0.5 * rt2), (1.0 - rt2) ** 1.7 * 0.70, 1))
-        elif f < 40.0:
-            rt1 = clamp((f - 4.0) / 28.0)
-            if rt1 < 1.0:
-                ripples.append((540.0, CY, 16.0 + 185.0 * ease_out_cubic(rt1), 3.2 * (1.0 - 0.6 * rt1), (1.0 - rt1) ** 1.6 * 0.85, 0))
-            rt2 = clamp((f - 10.0) / 28.0)
-            if rt2 < 1.0:
-                ripples.append((540.0, CY, 14.0 + 145.0 * ease_out_cubic(rt2), 2.4 * (1.0 - 0.5 * rt2), (1.0 - rt2) ** 1.7 * 0.70, 1))
+        p = clamp(idx / float(N_PART0 - 1))
 
-        # 2) Drawing the '0' (f 14..48)
-        if f < 14.0:
-            zero_alpha = 0.0
-            zero_draw = 0.0
-            orbit_alpha = 0.0
-        else:
-            dt = ease_in_out_cubic((f - 14.0) / 32.0)
-            zero_draw = dt
-            zero_alpha = clamp((f - 14.0) / 6.0)
-            zero_scale = 0.82 + 0.18 * ease_out_cubic((f - 14.0) / 22.0)
-            # Comet tracks the drawing tip, then smoothly transitions into loop head=0 at f=100
-            if f <= 46.0:
-                orbit_head = dt
-                orbit_len = 0.24 * clamp(dt * 3.0)
-                orbit_alpha = zero_alpha
-            else:
-                # From f=46..100, glide smoothly from 0.0 to 1.0 so part1 starts at exact 0.0!
-                u = (f - 46.0) / (N_PART0 - 46.0)
-                orbit_head = (0.0 + 1.0 * ease_in_out_cubic(u)) % 1.0
-                orbit_len = 0.24 + 0.06 * u
-                orbit_alpha = 1.0
-            # Crisp subtle spark when '0' closes at f=46
-            if 43.0 <= f <= 58.0:
-                cf = (f - 43.0) / 15.0
-                close_flash = math.sin(cf * math.pi) ** 2 * 0.85
+        # Phase A: Dynamic Island horizontal pill pops in with Monet gradient rim & dual dots
+        pill_appear = spring_out(clamp(p / 0.24), omega=10.5, zeta=0.62)
+        pill_morph = ease_in_out_cubic(clamp((p - 0.24) / 0.28))
 
-        # 3) Binary split: '0' glides left & births '1' (f 44..76)
-        split_t = spring_out((f - 44.0) / 30.0, omega=8.8, zeta=0.76)
-        zero_x = 540.0 + (ZERO_X_FINAL - 540.0) * split_t
+        if pill_morph < 0.98:
+            pw = lerp(28.0, 186.0, pill_appear) * (1.0 - pill_morph * 0.35)
+            ph = lerp(28.0, 54.0, pill_appear) + pill_morph * 72.0
+            p_alpha = 1.0 - pill_morph
+            d_pill = sd_stadium(px, py, CX, CY, pw, ph)
+            rim = aa_stroke(d_pill, 4.2, 1.4) * p_alpha
+            gx = np.clip((px - (CX - pw)) / (2.0 * max(pw, 1.0)), 0.0, 1.0)
+            c0 = np.maximum(c0, rim * (1.0 - gx * 0.72))
+            c1 = np.maximum(c1, rim * (0.28 + gx * 0.72))
 
-        if f < 46.0:
-            one_alpha = 0.0
-            one_grow = 0.0
-        else:
-            ot = spring_out((f - 46.0) / 28.0, omega=9.0, zeta=0.75)
-            one_alpha = clamp((f - 46.0) / 10.0)
-            one_grow = ease_out_quint((f - 46.0) / 24.0)
-            one_x = 532.0 + (ONE_X_FINAL - 532.0) * ot
+            # Dual glowing dots inside the pill before split
+            dr = max(1.0, 12.0 * pill_appear)
+            d_left = aa_fill(sd_circle(px, py, CX - pw * 0.46, CY, dr), 1.35) * p_alpha
+            d_right = aa_fill(sd_circle(px, py, CX + pw * 0.46, CY, dr), 1.35) * p_alpha
+            c0 = np.maximum(c0, d_left)
+            c1 = np.maximum(c1, d_right)
 
-        # Signature Monet dot pops next to '1' (f 60..82)
-        if f < 60.0:
-            dot_alpha = 0.0
-            dot_scale = 0.0
-        else:
-            dot_scale = spring_out((f - 60.0) / 20.0, omega=11.0, zeta=0.58)
-            dot_alpha = clamp((f - 60.0) / 8.0)
-            dot_glow = 0.35 * (1.0 - clamp((f - 68.0) / 24.0))
+        # Phase B: Elastic shockwave capsule ring on split
+        if 0.30 < p < 0.75:
+            rt = clamp((p - 0.30) / 0.45)
+            sw_hw = 162.0 + rt * 210.0
+            sw_hh = 126.0 + rt * 156.0
+            d_sw = sd_stadium(px, py, CX, CY, sw_hw, sw_hh)
+            sw_ring = aa_stroke(d_sw, max(0.8, 3.2 * (1.0 - rt)), 1.4) * ((1.0 - rt) ** 1.5) * 0.72
+            c0 = np.maximum(c0, sw_ring)
 
-        # 4) Wordmark & hairline reveal (f 66..99)
-        word_t = clamp((f - 66.0) / 28.0)
-        bar_w = 72.0 * ease_out_quint((f - 72.0) / 26.0)
-        ambient_glow = 0.14 * ease_out_cubic((f - 48.0) / 48.0)
+        # Phase C: Liquid split births sculpted '01.'
+        split_t = spring_out(clamp((p - 0.30) / 0.44), omega=9.0, zeta=0.68)
+        logo_alpha = ease_out_cubic(clamp((p - 0.26) / 0.22))
+        zero_t = ease_out_cubic(clamp((p - 0.26) / 0.34))
+        one_t = ease_out_cubic(clamp((p - 0.38) / 0.32))
+        dot_t = spring_out(clamp((p - 0.56) / 0.24), omega=11.0, zeta=0.56)
+
+        neutral, c0, c1, glow0, glow1 = draw_monogram(
+            neutral,
+            c0,
+            c1,
+            glow0,
+            glow1,
+            scale=lerp(0.86, 1.0, split_t),
+            alpha=logo_alpha,
+            zero_progress=zero_t,
+            one_progress=one_t,
+            dot_progress=dot_t,
+            split_x=split_t,
+            glow_strength=0.22 * logo_alpha,
+        )
+        neutral, c0, c1 = draw_wordmark_and_pill(
+            neutral, c0, c1, clamp((p - 0.62) / 0.32), 1.0, p * 0.5
+        )
 
     elif part == 1:
-        # Seamless 96-frame loop (exact periodicity!)
-        u = float(idx) / float(N_PART1)
-        orbit_head = u
-        orbit_len = 0.30
-        orbit_alpha = 1.0
-        # Gentle heartbeat on dot & ambient glow
-        pulse = 0.5 - 0.5 * math.cos(2.0 * math.pi * u)
-        dot_scale = 1.0 + 0.10 * pulse
-        dot_glow = 0.20 + 0.45 * pulse
-        ambient_glow = 0.12 + 0.09 * pulse
-        # Subtle shimmer glides across hairline bar once per loop
-        if 0.15 <= u <= 0.65:
-            bar_shimmer = (u - 0.15) / 0.50
+        lp = idx / float(N_PART1)
+        breath = math.sin(lp * TAU)
+        shimmer = lp / 0.55 if lp < 0.55 else -1.0
+
+        # Subtle orbiting Monet energy glow around '0' (OLED dark mode only)
+        ang = lp * TAU - math.pi * 0.5
+        orb_x = ZERO_X + math.cos(ang) * 102.0
+        orb_y = CY + math.sin(ang) * 150.0
+        glow0 = np.maximum(glow0, glow(px, py, orb_x, orb_y, 76.0, 0.46))
+
+        neutral, c0, c1, glow0, glow1 = draw_monogram(
+            neutral,
+            c0,
+            c1,
+            glow0,
+            glow1,
+            scale=1.0 + breath * 0.012,
+            alpha=1.0,
+            dot_scale=1.0 + max(0.0, breath) * 0.22,
+            glow_strength=0.24 + breath * 0.06,
+            shimmer_pos=shimmer,
+        )
+        neutral, c0, c1 = draw_wordmark_and_pill(neutral, c0, c1, 1.0, 1.0, lp)
 
     else:
-        # Part 2: Graceful exit (32 frames)
-        u = float(idx) / float(N_PART2 - 1)
-        eu = ease_in_out_cubic(u)
-        global_fade = 1.0 - ease_in_out_cubic(clamp((u - 0.10) / 0.90))
-        global_scale = 1.0 - 0.06 * eu
-        orbit_head = (0.35 * eu) % 1.0
-        orbit_len = 0.30 * (1.0 - 0.5 * eu)
-        orbit_alpha = global_fade
-        ambient_glow = 0.12 * global_fade
-        # Outward final whisper ring
-        ripples.append((ZERO_X_FINAL, CY, 110.0 + 130.0 * ease_out_cubic(u), 2.5, (1.0 - u) ** 1.5 * 0.65, 0))
+        ep = clamp(idx / float(N_PART2 - 1))
+        fade = 1.0 - ease_in_out_cubic(ep)
+        neutral, c0, c1, glow0, glow1 = draw_monogram(
+            neutral,
+            c0,
+            c1,
+            glow0,
+            glow1,
+            scale=1.0 + ep * 0.14,
+            alpha=fade,
+            glow_strength=0.34 * fade,
+        )
+        neutral, c0, c1 = draw_wordmark_and_pill(neutral, c0, c1, 1.0, fade, 0.8 + ep * 0.25)
 
-    # Apply global scale around visual center (540, 1050) for part2 exit
-    if global_scale != 1.0:
-        px = 540.0 + (px - 540.0) / global_scale
-        py = 1050.0 + (py - 1050.0) / global_scale
-
-    # --- 0. Subtle Ambient Radial Glow (Dark mode polish, Monet dual-tone) ---
-    if ambient_glow > 0.005:
-        d_glow0 = np.hypot((px - zero_x) * 0.85, (py - CY) * 0.72)
-        g0 = np.exp(-(d_glow0 / 165.0) ** 2) * ambient_glow * 0.75
-        d_glow1 = np.hypot((px - one_x) * 0.90, (py - CY) * 0.75)
-        g1 = np.exp(-(d_glow1 / 155.0) ** 2) * ambient_glow * 0.65
-        c0 = np.maximum(c0, g0)
-        c1 = np.maximum(c1, g1)
-
-    # --- 1. Intro/Outro Ripples ---
-    for rcx, rcy, rrad, rthick, ralp, ch in ripples:
-        if ralp <= 0.01:
-            continue
-        rm = aa_stroke(sd_circle(px, py, rcx, rcy, rrad), rthick, 1.8) * ralp
-        if ch == 0:
-            c0 = np.maximum(c0, rm)
-        else:
-            c1 = np.maximum(c1, rm)
-
-    # --- 2. Singularity Dot (f 0..22) ---
-    if init_dot_a > 0.01 and init_dot_r > 0.5:
-        dm = aa_fill(sd_circle(px, py, 540.0, CY, init_dot_r), 1.5) * init_dot_a
-        halo = np.exp(-(np.hypot(px - 540.0, py - CY) / (init_dot_r * 2.4 + 4.0)) ** 2) * init_dot_a * 0.45
-        c0 = np.maximum(c0, np.maximum(dm, halo))
-        neutral = np.maximum(neutral, aa_fill(sd_circle(px, py, 540.0, CY, init_dot_r * 0.48), 1.2) * init_dot_a)
-
-    # --- 3. Monogram '0' (Precision Stadium + Monet Orbital Energy Arc) ---
-    if zero_alpha > 0.01:
-        hw = ZERO_HW * zero_scale
-        hh = ZERO_HH * zero_scale
-        sh = STROKE_H * zero_scale
-        sd0 = sd_stadium(px, py, zero_x, CY, hw, hh)
-        ring_mask = aa_stroke(sd0, sh, 1.4) * zero_alpha
-        ang = stadium_angle_norm(px, py, zero_x, CY)
-
-        if zero_draw < 0.999:
-            # Smoothly reveal stroke clockwise from angle 0 to zero_draw
-            draw_edge = np.clip((zero_draw - ang) / 0.025, 0.0, 1.0)
-            ring_mask = ring_mask * draw_edge
-
-        # Neutral crisp architectural '0' core
-        neutral = np.maximum(neutral, ring_mask * global_fade)
-
-        # Precision outer orbital ring around '0' (matches ZeroOne brand banner!)
-        hair_sd = sd_stadium(px, py, zero_x, CY, hw + 24.0 * zero_scale, hh + 24.0 * zero_scale)
-        hair_base = aa_stroke(hair_sd, 2.2, 1.35) * zero_alpha * global_fade
-        if zero_draw < 0.999:
-            hair_base = hair_base * np.clip((zero_draw - ang) / 0.04, 0.0, 1.0)
-        # Subtle dual-tone gradient around the full outer precision ring (top-left c0, bottom-right c1)
-        ring_grad = 0.5 + 0.5 * np.sin(ang * 2.0 * math.pi - 0.6)
-        c0 = np.maximum(c0, hair_base * (0.28 + 0.28 * (1.0 - ring_grad)))
-        c1 = np.maximum(c1, hair_base * (0.22 + 0.30 * ring_grad))
-
-        # Monet Orbital Energy Arc gliding smoothly along BOTH the outer ring and '0' contour!
-        if orbit_alpha > 0.01 and orbit_len > 0.01:
-            dist_behind = np.mod(orbit_head - ang, 1.0)
-            in_arc = dist_behind <= orbit_len
-            u_arc = np.where(in_arc, dist_behind / orbit_len, 1.0)
-            head_fade = smoothstep(0.0, 0.08, u_arc)
-            tail_fade = (1.0 - smoothstep(0.08, 1.0, u_arc)) ** 1.35
-            arc_env = np.where(in_arc, head_fade * tail_fade, 0.0) * orbit_alpha * global_fade
-
-            c0_w = np.clip(1.0 - u_arc * 1.45, 0.0, 1.0)
-            c1_w = np.clip((u_arc - 0.15) * 1.35, 0.0, 1.0) * (1.0 - u_arc * 0.5)
-
-            # Vivid highlight gliding on the outer precision orbital ring
-            outer_comet = aa_stroke(hair_sd, 3.0, 1.4) * arc_env
-            c0 = np.maximum(c0, outer_comet * (0.35 + 0.65 * c0_w) * 1.2)
-            c1 = np.maximum(c1, outer_comet * c1_w * 1.1)
-
-            # Matching luminous reflection sweeping across the inner '0' stroke
-            arc_on_ring = ring_mask * arc_env
-            c0 = np.maximum(c0, arc_on_ring * (0.25 + 0.75 * c0_w) * 1.10)
-            c1 = np.maximum(c1, arc_on_ring * c1_w * 1.00)
-
-            # Soft luminous aura hugging the orbital arc
-            aura_band = np.exp(-((np.abs(hair_sd)) / 18.0) ** 2) * arc_env * 0.40
-            c0 = np.maximum(c0, aura_band * c0_w)
-            c1 = np.maximum(c1, aura_band * c1_w)
-
-        # Closure spark at top of '0' when ring finishes drawing
-        if close_flash > 0.01:
-            d_sp = np.hypot(px - zero_x, py - (CY - hh))
-            sp = np.exp(-(d_sp / 28.0) ** 2) * close_flash
-            c0 = np.maximum(c0, sp)
-            neutral = np.maximum(neutral, np.exp(-(d_sp / 12.0) ** 2) * close_flash * 0.85)
-
-    # --- 4. Monogram '1' (Architectural Monolith + Diagonal Serif) ---
-    if one_alpha > 0.01 and one_grow > 0.01:
-        top_y = CY - ZERO_HH + STROKE_H
-        bot_y = CY + ZERO_HH - STROKE_H
-        cur_bot = top_y + (bot_y - top_y) * one_grow
-
-        # Vertical stem (rounded ends via segment SDF)
-        d_stem = sd_segment(px, py, one_x, top_y, one_x, cur_bot)
-        # Architectural 42-degree top-left spur (grows in with the top of '1')
-        spur_t = clamp(one_grow * 2.2)
-        spur_ax = one_x
-        spur_ay = top_y
-        spur_bx = one_x - 42.0 * spur_t
-        spur_by = top_y + 34.0 * spur_t
-        d_spur = sd_segment(px, py, spur_ax, spur_ay, spur_bx, spur_by)
-
-        d_one = np.minimum(d_stem, d_spur)
-        one_mask = aa_fill(d_one - STROKE_H, 1.4) * one_alpha * global_fade
-        neutral = np.maximum(neutral, one_mask)
-
-        # Subtle Monet vertical sheen along top spur of '1'
-        if one_grow > 0.5:
-            spur_glow = aa_fill(d_spur - STROKE_H, 1.4) * one_alpha * global_fade * 0.28
-            # Keep '1' predominantly crisp neutral white/ink so '0' orbital + dot carry Monet balance
-            _ = spur_glow
-
-    # --- 5. Signature Kinetic Monet Dot beside foot of '1' ---
-    if dot_alpha > 0.01 and dot_scale > 0.01:
-        dr = 13.5 * dot_scale
-        d_dot = sd_circle(px, py, DOT_X_FINAL, DOT_Y_FINAL, dr)
-        dot_mask = aa_fill(d_dot, 1.35) * dot_alpha * global_fade
-        c1 = np.maximum(c1, dot_mask)
-        # Subtle cyan-violet blend inside dot core
-        c0 = np.maximum(c0, dot_mask * 0.22)
-        if dot_glow > 0.01:
-            dg = np.exp(-(np.hypot(px - DOT_X_FINAL, py - DOT_Y_FINAL) / 34.0) ** 2) * dot_glow * dot_alpha * global_fade * 0.55
-            c1 = np.maximum(c1, dg)
-
-    # --- 6. Wordmark 'ZEROONE' (Masked Staggered Glide-Up) ---
-    if word_t > 0.01:
-        # Center-out stagger order for indices 0..6 (O=3, R/O=2,4, E/N=1,5, Z/E=0,6)
-        for li, (lx0, lx1, ly0, ly1, lmask) in enumerate(_WORDMARK_LETTERS):
-            dist_c = abs(li - 3)
-            delay = dist_c * 0.12
-            lt = ease_out_cubic(clamp((word_t - delay) / (1.0 - 0.36)))
-            if lt <= 0.005:
-                continue
-            dy_px = int(round((1.0 - lt) * 16.0))
-            sy0 = ly0 + dy_px
-            sy1 = ly1 + dy_px
-            if sy1 <= RH and sy0 >= 0:
-                neutral[sy0:sy1, lx0:lx1] = np.maximum(
-                    neutral[sy0:sy1, lx0:lx1],
-                    lmask * lt * 0.92 * global_fade,
-                )
-
-    # --- 7. Minimalist Hairline Monet Accent Bar under Wordmark ---
-    if bar_w > 1.0:
-        bar_y = 1294.0
-        d_bar = sd_box(px, py, 540.0, bar_y, bar_w, 1.8, 1.8)
-        bar_mask = aa_fill(d_bar, 1.2) * global_fade
-        # Smooth left-to-right gradient c0 -> c1 across bar
-        bx = np.clip((px - (540.0 - bar_w)) / (2.0 * bar_w + 1e-6), 0.0, 1.0)
-        base_int = 0.72
-        if bar_shimmer >= 0.0:
-            sh = np.exp(-((bx - bar_shimmer) / 0.14) ** 2) * 0.38
-            base_int = np.clip(base_int + sh, 0.0, 1.0)
-        c0 = np.maximum(c0, bar_mask * (1.0 - bx * 0.75) * base_int)
-        c1 = np.maximum(c1, bar_mask * (0.25 + bx * 0.75) * base_int)
-
-    return neutral, c0, c1
-
-
-def _render_job(args):
-    part, idx = args
-    neutral, c0, c1 = render_scene(part, idx)
-
-    dark_roi = compose_monet_rgba(neutral, c0, c1, light=False)
-    light_roi = compose_monet_rgba(neutral, c0, c1, light=True)
-
-    dark_full = embed_roi(dark_roi, light=False)
-    light_full = embed_roi(light_roi, light=True)
-
-    buf_d = io.BytesIO()
-    Image.fromarray(dark_full, "RGBA").save(buf_d, format="PNG", optimize=True, compress_level=6)
-    buf_l = io.BytesIO()
-    Image.fromarray(light_full, "RGBA").save(buf_l, format="PNG", optimize=True, compress_level=6)
-
-    fname = f"part{part}/zeroone_{idx:03d}.png"
-    return part, idx, fname, buf_d.getvalue(), buf_l.getvalue()
+    return neutral, c0, c1, glow0, glow1
 
 
 def simulate_shader(rgba_bytes, c0_rgb, c1_rgb):
@@ -613,70 +553,83 @@ def simulate_shader(rgba_bytes, c0_rgb, c1_rgb):
     return Image.fromarray(np.clip(out * 255.0 + 0.5, 0, 255).astype(np.uint8), "RGB")
 
 
-def main():
-    out_dir = sys.argv[1] if len(sys.argv) > 1 else "/tmp/zeroone_bootanim"
-    os.makedirs(out_dir, exist_ok=True)
+def _render_job(args):
+    part, idx = args
+    neutral, c0, c1, glow0, glow1 = render_scene(part, idx)
+    dark_full = embed_roi(compose_monet_rgba(neutral, c0, c1, glow0, glow1, light=False), light=False)
+    light_full = embed_roi(compose_monet_rgba(neutral, c0, c1, glow0, glow1, light=True), light=True)
 
-    jobs = (
-        [(0, i) for i in range(N_PART0)]
-        + [(1, i) for i in range(N_PART1)]
-        + [(2, i) for i in range(N_PART2)]
-    )
-    workers = min(cpu_count(), 32)
-    print(f"Rendering {len(jobs)} frames x2 (dark + light) across {workers} workers...", flush=True)
+    buf_d = io.BytesIO()
+    Image.fromarray(dark_full, "RGBA").save(buf_d, format="PNG", optimize=True, compress_level=6)
+    buf_l = io.BytesIO()
+    Image.fromarray(light_full, "RGBA").save(buf_l, format="PNG", optimize=True, compress_level=6)
 
-    with Pool(workers) as pool:
-        results = pool.map(_render_job, jobs, chunksize=4)
+    return part, idx, f"part{part}/zeroone_{idx:03d}.png", buf_d.getvalue(), buf_l.getvalue()
 
-    results.sort(key=lambda x: (x[0], x[1]))
 
+def write_bootanim_zips(out_dir, dark_name, light_name, results, n_part0):
     desc_dark = (
         f"{W} {H} {FPS}\n"
-        f"dynamic_colors part0 {START_C0_HEX} {START_C1_HEX} {START_C2_HEX} {START_C3_HEX} 0 {N_PART0 - 1}\n"
+        f"dynamic_colors part0 {START_C0_HEX} {START_C1_HEX} {START_C2_HEX} {START_C3_HEX} 0 {n_part0 - 1}\n"
         f"c 1 0 part0 #000000\n"
         f"c 0 0 part1 #000000\n"
         f"c 1 0 part2 #000000\n"
     )
     desc_light = (
         f"{W} {H} {FPS}\n"
-        f"dynamic_colors part0 {START_C0_HEX} {START_C1_HEX} {START_C2_HEX} {START_C3_HEX} 0 {N_PART0 - 1}\n"
+        f"dynamic_colors part0 {START_C0_HEX} {START_C1_HEX} {START_C2_HEX} {START_C3_HEX} 0 {n_part0 - 1}\n"
         f"c 1 0 part0 #FFFFFF\n"
         f"c 0 0 part1 #FFFFFF\n"
         f"c 1 0 part2 #FFFFFF\n"
     )
-
-    dark_zip = os.path.join(out_dir, "bootanimation-dark.zip")
-    light_zip = os.path.join(out_dir, "bootanimation.zip")
-
+    dark_zip = os.path.join(out_dir, dark_name)
+    light_zip = os.path.join(out_dir, light_name)
     with zipfile.ZipFile(dark_zip, "w") as zd, zipfile.ZipFile(light_zip, "w") as zl:
         zd.writestr("desc.txt", desc_dark.encode("utf-8"), compress_type=zipfile.ZIP_STORED)
         zl.writestr("desc.txt", desc_light.encode("utf-8"), compress_type=zipfile.ZIP_STORED)
-        for part, idx, fname, bd, bl in results:
+        for _, _, fname, bd, bl in results:
             zd.writestr(fname, bd, compress_type=zipfile.ZIP_STORED)
             zl.writestr(fname, bl, compress_type=zipfile.ZIP_STORED)
-
     print(f"Wrote {dark_zip} ({os.path.getsize(dark_zip) / 1e6:.2f} MB)", flush=True)
     print(f"Wrote {light_zip} ({os.path.getsize(light_zip) / 1e6:.2f} MB)", flush=True)
 
-    # Render visual contact sheet simulating exact Android Monet GLSL shader!
+
+def write_contact_sheet(out_path, results, picks):
     by_key = {(p, i): (bd, bl) for p, i, _, bd, bl in results}
-    picks = [(0, 12), (0, 32), (0, 56), (0, 82), (1, 24), (1, 66)]
     tw, th = 270, 540
-    # 3 rows: Dark (ZeroOne Cyan/Violet), Dark (Monet Emerald/Mint), Light (ZeroOne Cyan/Violet)
-    sheet = Image.new("RGB", (tw * len(picks), th * 3), (18, 18, 22))
+    sheet = Image.new("RGB", (tw * len(picks), th * 2), (18, 18, 22))
     palettes = [
-        ("dark", (0, 212, 255), (124, 92, 255)),
-        ("dark", (52, 211, 153), (251, 191, 36)),
-        ("light", (0, 155, 220), (108, 72, 235)),
+        ("dark", (108, 140, 255), (192, 132, 252)),
+        ("light", (92, 124, 240), (168, 98, 238)),
     ]
     for row, (mode, c0, c1) in enumerate(palettes):
         for col, key in enumerate(picks):
             raw = by_key[key][0] if mode == "dark" else by_key[key][1]
             img = simulate_shader(raw, c0, c1).resize((tw, th), Image.Resampling.LANCZOS)
             sheet.paste(img, (col * tw, row * th))
-    preview_path = os.path.join(out_dir, "preview_sheet.png")
-    sheet.save(preview_path, optimize=True)
-    print(f"Wrote preview: {preview_path}", flush=True)
+    sheet.save(out_path, optimize=True)
+    print(f"Wrote preview: {out_path}", flush=True)
+
+
+def main():
+    out_dir = sys.argv[1] if len(sys.argv) > 1 else "/tmp/zeroone_bootanim"
+    os.makedirs(out_dir, exist_ok=True)
+    jobs = (
+        [(0, i) for i in range(N_PART0)]
+        + [(1, i) for i in range(N_PART1)]
+        + [(2, i) for i in range(N_PART2)]
+    )
+    workers = min(cpu_count(), 32)
+    print(f"Rendering Fluid Capsule ({len(jobs)} frames x2) across {workers} workers...", flush=True)
+    with Pool(workers) as pool:
+        results = pool.map(_render_job, jobs, chunksize=4)
+    results.sort(key=lambda x: (x[0], x[1]))
+    write_bootanim_zips(out_dir, "bootanimation-dark.zip", "bootanimation.zip", results, N_PART0)
+    write_contact_sheet(
+        os.path.join(out_dir, "preview_capsule.png"),
+        results,
+        [(0, 14), (0, 34), (0, 58), (0, 88), (1, 24), (1, 64)],
+    )
 
 
 if __name__ == "__main__":

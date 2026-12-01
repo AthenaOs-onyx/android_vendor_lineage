@@ -49,7 +49,7 @@ $(call zeroone-bootanimation-module,zeroone_bootanimation_$(1),bootanimation-$(1
 $(call zeroone-bootanimation-module,zeroone_bootanimation_$(1)_dark,bootanimation-$(1)-dark.zip,$(LOCAL_PATH)/styles/bootanimation-$(1)-dark.zip)
 endef
 
-$(foreach style,pulse orbit binary,$(eval $(call zeroone-bootanimation-style,$(style))))
+$(foreach style,prism bloom pulse,$(eval $(call zeroone-bootanimation-style,$(style))))
 
 zeroone_bootanimation_width :=
 zeroone_bootanimation_height :=

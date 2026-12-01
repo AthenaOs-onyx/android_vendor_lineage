@@ -25,7 +25,7 @@ PRODUCT_PACKAGES += \
 # ZEROONE_BOOTANIMATION_STYLES lists the extra styles ZeroOne Hub offers; set it to a subset, or
 # empty, in the device makefile to save space.
 ZEROONE_BOOTANIMATION ?= true
-ZEROONE_BOOTANIMATION_STYLES ?= pulse orbit binary
+ZEROONE_BOOTANIMATION_STYLES ?= prism bloom pulse
 ifeq ($(ZEROONE_BOOTANIMATION),true)
 PRODUCT_PACKAGES += \
     zeroone_bootanimation \
