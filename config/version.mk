@@ -17,8 +17,13 @@ ifndef LINEAGE_BUILDTYPE
     endif
 endif
 
+# ZeroOne OS: ZEROONE_BUILD_TYPE=Official (any case) from the environment marks an official build
+ifneq ($(filter OFFICIAL Official official,$(ZEROONE_BUILD_TYPE)),)
+    LINEAGE_BUILDTYPE := OFFICIAL
+endif
+
 # Filter out random types, so it'll reset to UNOFFICIAL
-ifeq ($(filter RELEASE NIGHTLY SNAPSHOT EXPERIMENTAL,$(LINEAGE_BUILDTYPE)),)
+ifeq ($(filter OFFICIAL RELEASE NIGHTLY SNAPSHOT EXPERIMENTAL,$(LINEAGE_BUILDTYPE)),)
     LINEAGE_BUILDTYPE := UNOFFICIAL
     LINEAGE_EXTRAVERSION :=
 endif
