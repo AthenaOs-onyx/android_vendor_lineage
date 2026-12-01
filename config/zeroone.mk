@@ -40,6 +40,11 @@ PRODUCT_PACKAGES += \
     LMOSystemUIClock \
     UdfpsIcons
 
+# Cloax (app lock, hidden apps, per app sandbox) and the app lock screen it asks through
+PRODUCT_PACKAGES += \
+    AppLocker \
+    Cloax
+
 # Quick Tap (ColumbusService). TARGET_SUPPORTS_QUICK_TAP := false in the device makefile drops it.
 ifneq ($(TARGET_SUPPORTS_QUICK_TAP),false)
 PRODUCT_PACKAGES += \
