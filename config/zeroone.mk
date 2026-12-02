@@ -38,6 +38,7 @@ endif
 PRODUCT_PACKAGES += \
     LMOFreeform \
     LMOSystemUIClock \
+    UdfpsAnimations \
     UdfpsIcons
 
 # Cloax (app lock, hidden apps, per app sandbox) and the app lock screen it asks through
