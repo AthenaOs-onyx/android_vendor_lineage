@@ -18,8 +18,14 @@ PRODUCT_PACKAGES += \
 endif
 
 # ZeroOne Hub (packages/apps/ZeroOneHub): boot animation, Play Integrity, animations, credits
+# Plus 5 built-in ZeroOne status bar icon packs (loaded by ThemeEngineManagerService)
 PRODUCT_PACKAGES += \
-    ZeroOneHub
+    ZeroOneHub \
+    ZeroOneIconCapsule \
+    ZeroOneIconHyper \
+    ZeroOneIconIos \
+    ZeroOneIconMatrix \
+    ZeroOneIconStealth
 
 # Boot animation (bootanimation/zeroone). ZEROONE_BOOTANIMATION := false keeps LineageOS's.
 # ZEROONE_BOOTANIMATION_STYLES lists the extra styles ZeroOne Hub offers; set it to a subset, or

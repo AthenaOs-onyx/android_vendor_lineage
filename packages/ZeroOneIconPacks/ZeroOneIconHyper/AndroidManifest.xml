@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 ZeroOne OS
+     SPDX-License-Identifier: Apache-2.0
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.zeroone.theme.icon_pack.hyper"
+    android:versionCode="1"
+    android:versionName="1.0">
+
+    <application
+        android:label="Hyper Clean"
+        android:hasCode="false">
+        <meta-data
+            android:name="org.zeroone.theme.BUILTIN"
+            android:value="true" />
+        <meta-data
+            android:name="org.zeroone.theme.TARGETS"
+            android:value="wifi,signal" />
+    </application>
+</manifest>

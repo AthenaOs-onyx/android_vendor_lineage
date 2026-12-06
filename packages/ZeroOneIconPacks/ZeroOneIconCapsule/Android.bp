@@ -1,0 +1,12 @@
+//
+// SPDX-FileCopyrightText: 2026 ZeroOne OS
+// SPDX-License-Identifier: Apache-2.0
+//
+
+android_app {
+    name: "ZeroOneIconCapsule",
+    sdk_version: "current",
+    resource_dirs: ["res"],
+    certificate: "platform",
+    product_specific: true,
+}

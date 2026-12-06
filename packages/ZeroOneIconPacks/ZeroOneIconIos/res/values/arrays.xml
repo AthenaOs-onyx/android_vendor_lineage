@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 ZeroOne OS
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string-array name="target_wifi">
+        <item>ic_wifi_signal_0</item>
+        <item>ic_wifi_signal_1</item>
+        <item>ic_wifi_signal_2</item>
+        <item>ic_wifi_signal_3</item>
+        <item>ic_wifi_signal_4</item>
+    </string-array>
+    <string-array name="target_signal">
+        <item>ic_signal_cellular_0_4_bar</item>
+        <item>ic_signal_cellular_1_4_bar</item>
+        <item>ic_signal_cellular_2_4_bar</item>
+        <item>ic_signal_cellular_3_4_bar</item>
+        <item>ic_signal_cellular_4_4_bar</item>
+        <item>ic_signal_cellular_0_5_bar</item>
+        <item>ic_signal_cellular_1_5_bar</item>
+        <item>ic_signal_cellular_2_5_bar</item>
+        <item>ic_signal_cellular_3_5_bar</item>
+        <item>ic_signal_cellular_4_5_bar</item>
+        <item>ic_signal_cellular_5_5_bar</item>
+    </string-array>
+</resources>
