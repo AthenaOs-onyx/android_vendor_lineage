@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 ZeroOne OS
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- Default dialer role holder -->
+    <string name="config_defaultDialer" translatable="false">com.android.dialer</string>
+
+    <!-- Keep GMS DND access packages while replacing GoogleDialer with com.android.dialer -->
+    <string name="config_defaultDndAccessPackages" translatable="false">com.android.dialer:com.google.android.apps.dreamliner:com.google.android.GoogleCamera:com.google.android.gms:com.google.intelligence.sense:com.google.android.settings.intelligence:com.google.android.apps.wellbeing:com.google.android.apps.safetyhub:com.google.android.apps.diagnosticstool:com.google.android.soundpicker</string>
+
+    <!-- Exempt com.android.dialer on the ringer stream in priority-only DND mode -->
+    <string-array name="config_priorityOnlyDndExemptPackages" translatable="false">
+        <item>com.android.dialer</item>
+        <item>com.android.server.telecom</item>
+        <item>android</item>
+        <item>com.android.systemui</item>
+        <item>com.google.android.soundpicker</item>
+    </string-array>
+</resources>

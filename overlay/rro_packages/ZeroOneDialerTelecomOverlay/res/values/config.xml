@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 ZeroOne OS
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- Main activity class for com.android.dialer -->
+    <string name="dialer_default_class" translatable="false">com.android.dialer.main.impl.MainActivity</string>
+</resources>

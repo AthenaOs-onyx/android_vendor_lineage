@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 ZeroOne OS
+     SPDX-License-Identifier: Apache-2.0
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.zeroone.overlay.dialer.framework">
+
+    <!--
+        Same partition (/product/overlay) as Pixel GMS framework overlays.
+        Priority 50 wins over GoogleConfigOverlay_GMS (0), PixelConfigOverlayCommon_GMS (1),
+        and PixelConfigOverlay2021_GMS (8), making ZeroOne's Dialer (com.android.dialer) the
+        default dialer role holder and preserving DND access/exemptions.
+    -->
+    <overlay
+        android:isStatic="true"
+        android:priority="50"
+        android:targetPackage="android" />
+</manifest>

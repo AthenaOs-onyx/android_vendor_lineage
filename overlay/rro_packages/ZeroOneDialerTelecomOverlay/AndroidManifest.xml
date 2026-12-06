@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 ZeroOne OS
+     SPDX-License-Identifier: Apache-2.0
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.zeroone.overlay.dialer.telecom">
+
+    <!-- Wins over TelecomOverlay_GMS (priority 0) in /product/overlay -->
+    <overlay
+        android:isStatic="true"
+        android:priority="50"
+        android:targetPackage="com.android.server.telecom" />
+</manifest>

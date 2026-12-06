@@ -1,7 +1,5 @@
-# GMS
-ifeq ($(WITH_GMS),true)
-WITH_GMS_COMMS_SUITE := true
-endif
+# GMS (WITH_GMS_COMMS_SUITE is intentionally disabled in config/zeroone.mk so ZeroOne's Dialer
+# stays the default phone app while PrebuiltBugle provides Google Messages.)
 
 # Sensitive Phone Numbers list
 PRODUCT_PACKAGES += \
@@ -13,6 +11,7 @@ PRODUCT_PACKAGES += \
 
 # Telephony packages
 PRODUCT_PACKAGES += \
+    Dialer \
     messaging \
     Stk
 
