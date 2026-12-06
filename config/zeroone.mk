@@ -24,6 +24,21 @@ PRODUCT_PACKAGES += \
     ZeroOneRemovePackages
 endif
 
+# YouTube & YouTube Music ReVanced (vendor/revanced, rootless bind-mount via init.rv.rc).
+# Set WITH_REVANCED := false in the device makefile to omit it.
+# Inherit common-vendor.mk + init.rv.rc directly (not products/revanced.mk) so ZeroOneHub
+# controls persist.sys.revan.mod and device/lineage/sepolicy supplies Android 17-clean rules.
+WITH_REVANCED ?= true
+ifeq ($(WITH_REVANCED),true)
+ifneq ($(wildcard vendor/revanced/common/common-vendor.mk),)
+$(call inherit-product, vendor/revanced/common/common-vendor.mk)
+PRODUCT_COPY_FILES += \
+    vendor/revanced/common/product/etc/init/init.rv.rc:$(TARGET_COPY_OUT_PRODUCT)/etc/init/init.rv.rc
+PRODUCT_PRODUCT_PROPERTIES += \
+    persist.sys.revan.mod=true
+endif
+endif
+
 # ZeroOne Hub (packages/apps/ZeroOneHub): boot animation, Play Integrity, animations, credits
 # Plus 5 built-in ZeroOne status bar icon packs (loaded by ThemeEngineManagerService)
 PRODUCT_PACKAGES += \
@@ -46,10 +61,11 @@ PRODUCT_PACKAGES += \
     $(foreach s,$(ZEROONE_BOOTANIMATION_STYLES),zeroone_bootanimation_$(s) zeroone_bootanimation_$(s)_dark)
 endif
 
-# Features: freeform windows (LMOFreeform, used by ZeroEngine floating apps), the lock screen
-# clock faces (LMOSystemUIClock) and the UDFPS icons and animations
+# Features: freeform windows & floating app sidebar (LMOFreeform + LMOFreeformSidebar),
+# the lock screen clock faces (LMOSystemUIClock), and the UDFPS icons and animations
 PRODUCT_PACKAGES += \
     LMOFreeform \
+    LMOFreeformSidebar \
     LMOSystemUIClock \
     UdfpsAnimations \
     UdfpsIcons

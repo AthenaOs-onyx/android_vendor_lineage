@@ -2,6 +2,9 @@
 on init
     export TERMINFO /system_ext/etc/terminfo
 
+on post-fs-data
+    mkdir /data/misc/zeroone_bootanim 0755 system system
+
 # bugreport is triggered by holding down volume down, volume up and power
 service lineage-bugreport /system/bin/dumpstate -d -p -z
     socket dumpstate stream 0660 shell log
