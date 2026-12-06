@@ -71,3 +71,20 @@ ifneq ($(TARGET_SUPPORTS_BLUR),false)
 PRODUCT_PRODUCT_PROPERTIES += \
     ro.surface_flinger.supports_background_blur=1
 endif
+
+# Reverse charging (Settings > Battery toggle and Quick Settings tile).
+# Set IS_DEVICE_SUPPORT_REVERSE_CHARGING := true (before inheriting common*.mk) along with
+# optional TARGET_REVERSE_CHARGING_TYPE := wired|wireless, TARGET_REVERSE_CHARGING_NODE,
+# TARGET_REVERSE_CHARGING_ENABLE_VALUE, and TARGET_REVERSE_CHARGING_DISABLE_VALUE.
+IS_DEVICE_SUPPORT_REVERSE_CHARGING ?= false
+ifeq ($(IS_DEVICE_SUPPORT_REVERSE_CHARGING),true)
+PRODUCT_PRODUCT_PROPERTIES += \
+    ro.zeroone.reverse_charging.supported=true \
+    ro.zeroone.reverse_charging.type=$(or $(TARGET_REVERSE_CHARGING_TYPE),wired)
+ifneq ($(TARGET_REVERSE_CHARGING_NODE),)
+PRODUCT_PRODUCT_PROPERTIES += \
+    ro.zeroone.reverse_charging.node=$(TARGET_REVERSE_CHARGING_NODE) \
+    ro.zeroone.reverse_charging.on_value=$(or $(TARGET_REVERSE_CHARGING_ENABLE_VALUE),1) \
+    ro.zeroone.reverse_charging.off_value=$(or $(TARGET_REVERSE_CHARGING_DISABLE_VALUE),0)
+endif
+endif
