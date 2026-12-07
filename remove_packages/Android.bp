@@ -8,6 +8,7 @@
 // Play Store while keeping PrebuiltGmsCoreVic_MapsDynamite intact for third-party map SDKs.
 // GoogleContacts is omitted in favor of ZeroOne Contacts (packages/apps/Contacts); 2-way Google
 // Contacts sync continues natively via PrebuiltGmsCore <-> ContactsProvider.
+// Photos (Google Photos) is omitted in favor of ZeroOne Gallery (packages/apps/Gallery2).
 cc_prebuilt_binary {
     name: "ZeroOneRemovePackages",
     overrides: [
@@ -19,6 +20,7 @@ cc_prebuilt_binary {
         "Jelly",
         "LineageSetupWizard",
         "Maps",
+        "Photos",
         "Recorder",
         "Twelve",
     ],

@@ -39,9 +39,10 @@ PRODUCT_PRODUCT_PROPERTIES += \
 endif
 endif
 
-# ZeroOne Hub (packages/apps/ZeroOneHub): boot animation, Play Integrity, animations, credits
+# ZeroOne Hub (packages/apps/ZeroOneHub) and ZeroOne Gallery (packages/apps/Gallery2)
 # Plus 5 built-in ZeroOne status bar icon packs (loaded by ThemeEngineManagerService)
 PRODUCT_PACKAGES += \
+    Gallery2 \
     ZeroOneHub \
     ZeroOneIconCapsule \
     ZeroOneIconHyper \
