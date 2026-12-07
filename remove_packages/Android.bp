@@ -3,9 +3,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-// LineageOS apps that Google apps take the place of in a GMS build (config/zeroone.mk adds this
-// module only when WITH_GMS is true). The same set the DerpFest-based ZeroOne shipped without,
-// so a dirty flash from it does not bring them back.
+// LineageOS and GMS prebuilt apps excluded in a ZeroOne GMS build (config/zeroone.mk adds this
+// module only when WITH_GMS is true). Maps is omitted so users can install it optionally from
+// Play Store while keeping PrebuiltGmsCoreVic_MapsDynamite intact for third-party map SDKs.
 cc_prebuilt_binary {
     name: "ZeroOneRemovePackages",
     overrides: [
@@ -15,6 +15,7 @@ cc_prebuilt_binary {
         "Glimpse",
         "Jelly",
         "LineageSetupWizard",
+        "Maps",
         "Recorder",
         "Twelve",
     ],

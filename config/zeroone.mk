@@ -10,14 +10,13 @@
 # makefile builds without them.
 WITH_GMS ?= true
 ifeq ($(WITH_GMS),true)
-# Keep ZeroOne's Dialer (packages/apps/Dialer) as the default phone app instead of
-# GoogleDialer (whose Android.bp overrides "Dialer"), while still shipping Google Messages.
+# Keep ZeroOne's Dialer (packages/apps/Dialer) and ZeroOne Messages (packages/apps/Messaging)
+# as the default phone & SMS apps instead of GoogleDialer and PrebuiltBugle.
 WITH_GMS_COMMS_SUITE := false
 # Prebuilt Google apps are not dexpreopted (they bring their own odex where they need one)
 DONT_DEXPREOPT_PREBUILTS := true
 $(call inherit-product, vendor/pixel/gms/products/gms.mk)
 PRODUCT_PACKAGES += \
-    PrebuiltBugle \
     ZeroOneDialerFrameworkOverlay \
     ZeroOneDialerTelecomOverlay \
     ZeroOneDialerTeleServiceOverlay \

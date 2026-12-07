@@ -1,5 +1,5 @@
 # GMS (WITH_GMS_COMMS_SUITE is intentionally disabled in config/zeroone.mk so ZeroOne's Dialer
-# stays the default phone app while PrebuiltBugle provides Google Messages.)
+# and ZeroOne Messages stay the default phone and SMS apps instead of GoogleDialer / PrebuiltBugle.)
 
 # Sensitive Phone Numbers list
 PRODUCT_PACKAGES += \

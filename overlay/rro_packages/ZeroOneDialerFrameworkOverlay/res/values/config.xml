@@ -4,8 +4,9 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources>
-    <!-- Default dialer role holder -->
+    <!-- Default dialer and SMS role holders -->
     <string name="config_defaultDialer" translatable="false">com.android.dialer</string>
+    <string name="config_defaultSms" translatable="false">com.android.messaging</string>
 
     <!-- Keep GMS DND access packages while replacing GoogleDialer with com.android.dialer -->
     <string name="config_defaultDndAccessPackages" translatable="false">com.android.dialer:com.google.android.apps.dreamliner:com.google.android.GoogleCamera:com.google.android.gms:com.google.intelligence.sense:com.google.android.settings.intelligence:com.google.android.apps.wellbeing:com.google.android.apps.safetyhub:com.google.android.apps.diagnosticstool:com.google.android.soundpicker</string>
