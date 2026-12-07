@@ -10,8 +10,9 @@
 # makefile builds without them.
 WITH_GMS ?= true
 ifeq ($(WITH_GMS),true)
-# Keep ZeroOne's Dialer (packages/apps/Dialer) and ZeroOne Messages (packages/apps/Messaging)
-# as the default phone & SMS apps instead of GoogleDialer and PrebuiltBugle.
+# Keep ZeroOne's Dialer (packages/apps/Dialer), ZeroOne Messages (packages/apps/Messaging), and
+# ZeroOne Contacts (packages/apps/Contacts) instead of GoogleDialer, PrebuiltBugle, and
+# GoogleContacts (Google Contacts 2-way sync remains active via PrebuiltGmsCore).
 WITH_GMS_COMMS_SUITE := false
 # Prebuilt Google apps are not dexpreopted (they bring their own odex where they need one)
 DONT_DEXPREOPT_PREBUILTS := true

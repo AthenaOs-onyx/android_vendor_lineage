@@ -6,6 +6,8 @@
 // LineageOS and GMS prebuilt apps excluded in a ZeroOne GMS build (config/zeroone.mk adds this
 // module only when WITH_GMS is true). Maps is omitted so users can install it optionally from
 // Play Store while keeping PrebuiltGmsCoreVic_MapsDynamite intact for third-party map SDKs.
+// GoogleContacts is omitted in favor of ZeroOne Contacts (packages/apps/Contacts); 2-way Google
+// Contacts sync continues natively via PrebuiltGmsCore <-> ContactsProvider.
 cc_prebuilt_binary {
     name: "ZeroOneRemovePackages",
     overrides: [
@@ -13,6 +15,7 @@ cc_prebuilt_binary {
         "Etar",
         "ExactCalculator",
         "Glimpse",
+        "GoogleContacts",
         "Jelly",
         "LineageSetupWizard",
         "Maps",
