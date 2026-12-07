@@ -39,10 +39,13 @@ PRODUCT_PRODUCT_PROPERTIES += \
 endif
 endif
 
-# ZeroOne Hub (packages/apps/ZeroOneHub) and ZeroOne Gallery (packages/apps/Gallery2)
-# Plus 5 built-in ZeroOne status bar icon packs (loaded by ThemeEngineManagerService)
+# ZeroOne Hub (packages/apps/ZeroOneHub), ZeroOne Contacts (packages/apps/Contacts),
+# and ZeroOne Gallery (packages/apps/Gallery2). Module names ZeroOneContacts / ZeroOneGallery
+# override GoogleContacts / Photos / Glimpse directly so Soong does not drop them transitively.
+# Plus 5 built-in ZeroOne status bar icon packs (loaded by ThemeEngineManagerService).
 PRODUCT_PACKAGES += \
-    Gallery2 \
+    ZeroOneContacts \
+    ZeroOneGallery \
     ZeroOneHub \
     ZeroOneIconCapsule \
     ZeroOneIconHyper \
