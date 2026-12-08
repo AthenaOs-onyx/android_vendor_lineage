@@ -40,8 +40,15 @@ $$(LOCAL_BUILT_MODULE): $(3) $(LOCAL_PATH)/fit_bootanimation.py
 	$$(hide) python3 $$(PRIVATE_SCRIPT) $$< $$@ $$(PRIVATE_WIDTH) $$(PRIVATE_HEIGHT)
 endef
 
-$(eval $(call zeroone-bootanimation-module,zeroone_bootanimation,bootanimation.zip,$(LOCAL_PATH)/bootanimation.zip))
-$(eval $(call zeroone-bootanimation-module,zeroone_bootanimation_dark,bootanimation-dark.zip,$(LOCAL_PATH)/bootanimation-dark.zip))
+# ATHENA: its own animations (vendor/athena/bootanimation) replace the default pair when present;
+# the extra styles stay ZeroOne's.
+zeroone_bootanimation_src := $(LOCAL_PATH)
+ifneq ($(wildcard vendor/athena/bootanimation/bootanimation.zip),)
+zeroone_bootanimation_src := vendor/athena/bootanimation
+endif
+
+$(eval $(call zeroone-bootanimation-module,zeroone_bootanimation,bootanimation.zip,$(zeroone_bootanimation_src)/bootanimation.zip))
+$(eval $(call zeroone-bootanimation-module,zeroone_bootanimation_dark,bootanimation-dark.zip,$(zeroone_bootanimation_src)/bootanimation-dark.zip))
 
 # $(1): style name: zeroone_bootanimation_<style> and its _dark twin
 define zeroone-bootanimation-style
@@ -53,3 +60,4 @@ $(foreach style,prism bloom pulse,$(eval $(call zeroone-bootanimation-style,$(st
 
 zeroone_bootanimation_width :=
 zeroone_bootanimation_height :=
+zeroone_bootanimation_src :=
