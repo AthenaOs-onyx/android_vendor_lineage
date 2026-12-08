@@ -12,8 +12,9 @@ function check_product()
         echo "Couldn't locate the top of the tree. Try setting TOP." >&2
         return
     fi
-    if (echo -n $1 | grep -q -e "^lineage_") ; then
-        LINEAGE_BUILD=$(echo -n $1 | sed -e 's/^lineage_//g')
+    # ATHENA: athena_<device> is a LineageOS product too
+    if (echo -n $1 | grep -q -e "^lineage_" -e "^athena_") ; then
+        LINEAGE_BUILD=$(echo -n $1 | sed -e 's/^lineage_//g' -e 's/^athena_//g')
     else
         LINEAGE_BUILD=
     fi

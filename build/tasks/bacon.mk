@@ -16,7 +16,12 @@
 # -----------------------------------------------------------------
 # Lineage OTA update package
 
+# ATHENA: its own zip name (vendor/athena/config/version.mk) when building athena_<device>
+ifneq ($(ATHENA_VERSION),)
+LINEAGE_TARGET_PACKAGE := $(PRODUCT_OUT)/$(ATHENA_VERSION).zip
+else
 LINEAGE_TARGET_PACKAGE := $(PRODUCT_OUT)/$(ZEROONE_BUILD_VERSION).zip
+endif
 
 SHA256 := prebuilts/build-tools/path/$(HOST_PREBUILT_TAG)/sha256sum
 
@@ -31,3 +36,7 @@ bacon: $(LINEAGE_TARGET_PACKAGE) $(DEFAULT_GOAL)
 # ZeroOne OS: "m zeroone" builds the same zip as "m bacon"
 .PHONY: zeroone
 zeroone: bacon
+
+# ATHENA: "m athena" too
+.PHONY: athena
+athena: bacon
