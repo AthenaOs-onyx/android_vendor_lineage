@@ -31,9 +31,11 @@ PRODUCT_PACKAGES += \
     zstd
 
 # Fonts
+# ZeroOne ships its own fonts_customization.xml (LineageOS' families plus the
+# font styles in vendor/support/fonts), so Lineage's module is left out.
 PRODUCT_PACKAGES += \
-    fonts_customization.xml \
     FontGoogleSansFlexOverlay
+$(call inherit-product-if-exists, vendor/support/fonts/fonts.mk)
 
 # Include Lineage LatinIME dictionaries
 PRODUCT_PACKAGE_OVERLAYS += vendor/lineage/overlay/dictionaries
